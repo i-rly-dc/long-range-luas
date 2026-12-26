@@ -6,8 +6,9 @@ This fork has a few changes:
 
 - The take-off point is no longer set in mid-air after a radio restart
 - The take-off point is no longer taken from an old position when you change the battery and start somewhere else
-- recovr keeps the last position and its QR code on screen until there is a new one
-- recovr shows how old that position is or when it was saved
+- After a crash, recovr keeps the last position and its QR code on screen until there is a new one
+- After a landing near take-off, recovr clears the old position when you plug in a quad
+- recovr shows how old a position is or when it was saved
 - The QR code holds plain coordinates instead of a Google Maps link
 
 They were tested on a PC but not on a real radio. [More about the changes](#changes-in-this-fork)
@@ -64,15 +65,19 @@ Everything you need for the recovery hike: distance and direction from take-off,
 Built to work when everything else has failed:
 - **Lives in the background.** Open it after the crash: it has been tracking all flight, as long as it's set as one of the model's telemetry screens.
 - **Survives a reboot.** The last fix is saved to the SD card. After the radio is switched off and on, it shows `SAVED` with the time of the save.
-- **Keeps the position until there is a new one.** If the quad comes back without a GPS fix, the last position and its QR code stay on screen. Next to the link quality you see when it was saved or how old it is. The satellite count is live, so you can watch the fix come in. After a radio restart, distance and altitude go blank once the quad is back. They return when you arm again.
+- **Clean screen for the next quad.** If you landed within 30 m of take-off, the old position is cleared when you plug in a quad. You see `NO FIX` and the satellites coming in. It works the same if the last quad was never armed.
+- **Keeps the position after a crash.** If the quad went down farther away and comes back without a GPS fix, the last position and its QR code stay on screen until there is a new fix. Next to the link quality you see when it was saved or how old it is. The satellite count is live, so you can watch the fix come in. After a radio restart, distance and altitude go blank once the quad is back. They return when you arm again.
 - **Scans in sunlight.** High error correction QR code, with the raw coordinates right beside it.
 
 ## Changes in this fork
 
 - **No home in mid-air.** If the radio restarted during a flight, the original scripts could take the quad's position in the air as home. Now home stays empty until you arm again.
 - **No mixed-up home.** If you changed the battery with the radio on and armed at another spot with fewer than 5 satellites, home could be the old spot or a mix of both. Now the scripts ignore the old position once the link is back.
-- **The last position stays on screen.** The original recovr could clear the position and the QR code as soon as a quad connected, even without a GPS fix. It also showed an old position as if it were new.
+- **The last position stays after a crash.** platy's recovr clears it on purpose when a quad connects, so you can watch a new quad get its GPS lock. This fork does the same after a landing within 30 m of take-off. Farther away it keeps the position and the QR code because a crashed quad can come back without a fix.
+- **An old position never looks new.** With the radio left on, the original could show the last quad's position as if it came from the quad you just plugged in. This fork clears it or shows how old it is.
 - **Plain coordinates in the QR code.** The original opens Google Maps. Here you get the coordinates as text, for example `-82.08027,54.82191`.
+
+**Good to know:** recovr can't tell quads apart. After a crash far away, the position also stays when you plug in a different quad, until that one has a fix. It also stays if the last quad was never armed and you restarted the radio.
 
 **Still the same:** if the link is lost while armed and you arm again more than 30 m from home, the old home is kept. That is correct when you flip a crashed quad over in turtle mode but wrong when you relaunch from a new spot. Restart the radio before arming to clear it.
 

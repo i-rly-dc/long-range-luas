@@ -12,7 +12,7 @@ local HOME_SATS = 5      -- satellites needed before a position may become "home
 local REENC_M   = 3      -- live QR is rebuilt only if the drone moved more than this (m)
 local REENC_T   = 500    -- ...and at most every 500 x 10 ms = 5 s
 local SAMPLE_T  = 40     -- telemetry sampling period, 10 ms ticks (must stay < 100)
-local REHOME_M  = 30     -- arming within this of home after a link loss = new home
+local REHOME_M  = 30     -- lost within this of home = landed: a new link clears the position, arming = new home
 -- ========================================================
 
 local getValue, getTime, getFieldInfo = getValue, getTime, getFieldInfo
@@ -159,7 +159,7 @@ local LA, LO, DALT, SATS = nil, nil, nil, 0   -- last fix, alt above home, sats
 local HLA, HLO, HA, COSH                      -- home
 local CLA, CLO                                -- home candidate (while disarmed)
 local live, armed, dirty = false, nil, true   -- armed: nil until the FM sensor tells
-local noFix = false
+local noFix, flew = false, false
 local tFix, tS, saved = 0, -1000, nil         -- saved: "hh:mm" while showing the SD file
 local oldFix = true
 local tSv, SLA, SLO = -100000, nil, nil       -- last save: time, position
@@ -192,6 +192,11 @@ local function setHome(la, lo, a)
   COSH = cos(la * 0.01745329)
 end
 
+local function nearHome(la, lo)
+  local r = REHOME_M / 111195
+  return HLA and abs(la - HLA) < r and abs(lo - HLO) * COSH < r
+end
+
 local function sample(t)
   if not (idG and idA and idS and idF and idQ) and t - tRes > 200 then
     tRes = t
@@ -211,21 +216,21 @@ local function sample(t)
   end
   if not live then                            -- a quad is linked: show only what it sends
     live, dirty, CLA, CLO, ph = true, true, nil, nil, 0
+    local landed = LA and (armed == false and not flew or nearHome(LA, LO))
     if saved or armed == false then           -- SD fix, or link lost while disarmed (new pack,
       HLA, HLO, HA, DALT = nil                -- new quad, radio off between flights): new
     end                                       -- flight. Lost while armed: same flight, home kept
-    noFix = true
+    if landed then LA, LO, QLA, saved = nil end
+    noFix, flew = true, LA and flew
   end
   local s = idS and getValue(idS) or 0
   if s ~= SATS then SATS, dirty = s, true end
   local la, lo = g.lat, g.lon
-  if not la or (la == 0 and lo == 0) or la > 90 or la < -90 or lo > 180 or lo < -180 then return end
+  if oldFix or not la or (la == 0 and lo == 0) or la > 90 or la < -90 or lo > 180 or lo < -180 then return end
   if noFix then QLA, saved, noFix, ph = nil, nil, false, 0 end
   local a = idA and getValue(idA) or 0
   if la ~= LA or lo ~= LO then dirty = true end
-  LA, LO = la, lo
-  if oldFix then return end
-  tFix = t
+  LA, LO, tFix = la, lo, t
   if idF then
     local f = getValue(idF)
     -- Disarmed: Betaflight appends '*' (4.4: always; newer: ready to arm), '!' (arming
@@ -237,8 +242,8 @@ local function sample(t)
       arm = c and c ~= 42 and c ~= 33 and c ~= 63 and f ~= "OK" and f ~= "WAIT" and f ~= "!ERR" or false
     end
     if arm and armed == false then            -- arming seen (never guessed mid-air)
-      local cla, clo, r = CLA or la, CLO or lo, REHOME_M / 111195
-      if not HLA or (abs(cla - HLA) < r and abs(clo - HLO) * COSH < r) then
+      local cla, clo = CLA or la, CLO or lo
+      if not HLA or nearHome(cla, clo) then
         setHome(cla, clo, a)                  -- last 5+ sat fix before arming; FC zeroes alt now
       else
         HA = a - (DALT or 0)                  -- re-arm (turtle): keep home, FC re-zeroed alt
@@ -253,7 +258,7 @@ local function sample(t)
       dirty = true                            -- crashed): store it now
       if armed then save() end
     end
-    armed = arm
+    armed, flew = arm, flew or arm
   elseif not HA then                           -- no FM sensor: first good fix of this session is home
     if s >= HOME_SATS then setHome(la, lo, a); dirty = true end
   else
@@ -319,7 +324,7 @@ local function draw(t)
     if h < 1000 then alt = fmt("%s%dm", sg, h)
     else h = h / 100 + 0.5; h = h - h % 1; alt = fmt("%s%d.%dk", sg, (h - h % 10) / 10, h % 10) end
   end
-  local sats = saved and not live and "--" or fmt("%d", SATS - SATS % 1)   -- sats are not in the file
+  local sats = (live and oldFix or saved and not live) and "--" or fmt("%d", SATS - SATS % 1)   -- sats are not in the file
   local distb = brg == "" and dist or dist .. " " .. brg
   local aged = age ~= ""
   if qr then drawQR(71, 7) else
@@ -408,6 +413,7 @@ local function init()                         -- radio (re)boot: show the last s
   local function ok(v, m) v = tonumber(v) return v and v >= -m and v <= m and v end  -- nil, NaN, inf out
   a, b, c, d, e = ok(a, 90), ok(b, 180), ok(c, 90), ok(d, 180), ok(e, 99999)
   if a and b and (a ~= 0 or b ~= 0) then
+    flew = true
     LA, LO, DALT, saved = a, b, e or nil, match(hm, "^%d%d:%d%d$") and hm or "--:--"
     if c and d and (c ~= 0 or d ~= 0) then setHome(c, d, nil) end  -- for distance only
   end
