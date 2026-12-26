@@ -2,7 +2,15 @@
 
 <p align="center"><img src="img/header.gif" alt="Long Range Luas: telemetry screens for long range FPV. preflt, QFlght and recovr running side by side"></p>
 
-This fork has a few [changes](#changes-in-this-fork) to the home point, the last known position and the QR code. They were tested on a PC but not on a real radio.
+This fork has a few changes:
+
+- The take-off point is no longer set in mid-air after a radio restart
+- The take-off point is no longer taken from an old position when you change the battery and start somewhere else
+- recovr keeps the last position and its QR code on screen until there is a new one
+- recovr shows how old that position is or when it was saved
+- The QR code holds plain coordinates instead of a Google Maps link
+
+They were tested on a PC but not on a real radio. [More about the changes](#changes-in-this-fork)
 
 **Use one, or all three.** Each script works on its own, but they're made to run together, well within the radio's Lua CPU and memory limits.
 
