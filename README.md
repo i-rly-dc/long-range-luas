@@ -1,6 +1,6 @@
 <p align="center"><img src="img/header.gif" alt="Platy's Long Range LUAs: telemetry screens for long range FPV. preflt, QFlght and recovr running side by side"></p>
 
-This is a fork of [platy4's scripts](https://github.com/platy4/platys-long-range-luas) with three fixes for the home point and the last known position. The fixes were tested on a PC but not on a real radio.
+This is a fork of [platy4's scripts](https://github.com/platy4/platys-long-range-luas) with three fixes for the home point and the last known position. recovr's QR code holds the plain coordinates instead of a Google Maps link. These changes were tested on a PC but not on a real radio.
 
 **Use one, or all three.** Each script works on its own, but they're made to run together, well within the radio's Lua CPU and memory limits.
 
@@ -43,7 +43,7 @@ Mostly a rescue screen. If you lose video, you can still watch how RTH is doing,
 
 ## Recovr: when there's no hope left
 
-Everything you need for the recovery hike: distance and direction from take-off, altitude relative to take-off, and a QR code of the last GPS fix that opens Google Maps.
+Everything you need for the recovery hike: distance and direction from take-off, altitude relative to take-off and a QR code with the coordinates of the last GPS fix. They are plain text, so you can copy them into any map app.
 
 ![recovr](img/annot_recovr.png)
 

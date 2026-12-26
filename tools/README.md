@@ -27,3 +27,11 @@ python3 tools/gifs.py --fonts edgetx/radio/src/fonts/std --out gifs reconnect
 ```
 
 Add `--lua PROGRAM` if your Lua is not called `lua5.3`.
+
+# QR tables
+
+`qr_tables.py` writes the QR tables in `recovr/recovr.lua`. It only needs Python. Run it after changing the size or the error correction of the QR code:
+
+```sh
+python3 tools/qr_tables.py
+```
