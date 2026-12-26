@@ -1,4 +1,4 @@
-<p align="center"><img src="img/header.gif" alt="Platy's Long Range LUAs: telemetry screens for long range FPV. preflt, QFlght and recovr running side by side"></p>
+<p align="center"><img src="img/header.gif" alt="Long Range Luas: telemetry screens for long range FPV. preflt, QFlght and recovr running side by side"></p>
 
 This is a fork of [platy4's scripts](https://github.com/platy4/platys-long-range-luas) with three fixes for the home point and the last known position. recovr's QR code holds the plain coordinates instead of a Google Maps link. These changes were tested on a PC but not on a real radio.
 
