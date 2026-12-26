@@ -1,5 +1,7 @@
 <p align="center"><img src="img/header.gif" alt="Platy's Long Range LUAs: telemetry screens for long range FPV. preflt, QFlght and recovr running side by side"></p>
 
+This is a fork of [platy4's scripts](https://github.com/platy4/platys-long-range-luas) with three fixes for the home point and the last known position. The fixes were tested on a PC but not on a real radio.
+
 **Use one, or all three.** Each script works on its own, but they're made to run together, well within the radio's Lua CPU and memory limits.
 
 **All you need:** an ExpressLRS (CRSF) link, telemetry on in Betaflight or INAV (it is by default), and an EdgeTX radio with a 128x64 screen ([compatibility](#compatibility)).
