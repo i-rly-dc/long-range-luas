@@ -101,3 +101,7 @@ Not a fair fight: the glass cockpit is a small part of INAV LuaTelemetry, which 
 ### recovr vs GPS QR 1.0.0
 
 ![recovr vs GPS QR](img/recovr_vs_gpsqr.png)
+
+## Licence
+
+This repository is licensed under the [GNU General Public License, version 3 or later](LICENSE). platy4 has not published a licence for the original scripts. For his code, this needs his agreement.
