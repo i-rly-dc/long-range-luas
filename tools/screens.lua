@@ -3,7 +3,7 @@ assert(bit32, "needs Lua 5.2 or 5.3, the versions EdgeTX uses")
 local scriptPath, sceneName = arg[1], arg[2]
 local seconds, frameTime = tonumber(arg[3]), tonumber(arg[4])
 
-local HOME = { lat = 46.0, lon = 7.0 }
+local HOME = { lat = -82.1, lon = 54.96667 }
 local METRES_PER_DEGREE = 111195
 local GRAVITY = 9.81
 local TICKS_PER_SECOND, TICKS_PER_CALL = 100, 5
