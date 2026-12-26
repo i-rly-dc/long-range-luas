@@ -1,6 +1,6 @@
 <p align="center"><img src="img/header.gif" alt="Long Range Luas: telemetry screens for long range FPV. preflt, QFlght and recovr running side by side"></p>
 
-This is a fork of [platy4's scripts](https://github.com/platy4/platys-long-range-luas) with three fixes for the home point and the last known position. recovr's QR code holds the plain coordinates instead of a Google Maps link. These changes were tested on a PC but not on a real radio.
+This is a fork of [platy4's scripts](https://github.com/platy4/platys-long-range-luas) with a few [changes](#changes-in-this-fork) to the home point, the last known position and the QR code. They were tested on a PC but not on a real radio.
 
 **Use one, or all three.** Each script works on its own, but they're made to run together, well within the radio's Lua CPU and memory limits.
 
@@ -10,7 +10,7 @@ This is a fork of [platy4's scripts](https://github.com/platy4/platys-long-range
 
 - **Only what matters.** Each screen shows what you need at that moment of the flight. No menus, no pages, no bloat.
 - **Raw values, no verdicts.** Values are shown as the flight controller sends them. The scripts never guess a cell count or say "ready". You decide.
-- **One flag, everywhere.** The top left corner tells you if telemetry is arriving: `LQ 96` in plain text means it is; `LOST 2m05s`, `NO DATA` or `SAVED 14:32` inverted means it isn't. The last packet always stays on screen.
+- **One flag, everywhere.** The top left corner tells you if telemetry is arriving: `LQ 96` in plain text means it is; `LOST 2m05s`, `NO DATA` or `SAVED 14:32` inverted means it isn't. The last packet always stays on screen. In recovr, a time next to the link quality (`LQ 60 14:32` or `LQ 96 5m01s`) means the position is an old one.
 - **Light enough to forget.** Measured and optimised to run in the background all the time, so recovr's QR code is there the day you need it, even after the radio was switched off. Lua runs below the mixer in EdgeTX, so the scripts can never delay your sticks.
 
 ## Preflt: before take-off
@@ -49,10 +49,22 @@ Everything you need for the recovery hike: distance and direction from take-off,
 
 ![recovr: no data, flying out, saved after a reboot](img/recovr.gif)
 
+![recovr: saved, quad back without a GPS fix, new GPS fix](img/reconnect.gif)
+
 Built to work when everything else has failed:
 - **Lives in the background.** Open it after the crash: it has been tracking all flight, as long as it's set as one of the model's telemetry screens.
-- **Survives a reboot.** The last fix is saved to the SD card. After the radio is switched off and on, it shows `SAVED` with the time of the save, until the next quad links.
+- **Survives a reboot.** The last fix is saved to the SD card. After the radio is switched off and on, it shows `SAVED` with the time of the save.
+- **Keeps the position until there is a new one.** If the quad comes back without a GPS fix, the last position and its QR code stay on screen. Next to the link quality you see when it was saved or how old it is. The satellite count is live, so you can watch the fix come in. After a radio restart, distance and altitude go blank once the quad is back. They return when you arm again.
 - **Scans in sunlight.** High error correction QR code, with the raw coordinates right beside it.
+
+## Changes in this fork
+
+- **No home in mid-air.** If the radio restarted during a flight, the original scripts could take the quad's position in the air as home. Now home stays empty until you arm again.
+- **No mixed-up home.** If you changed the battery with the radio on and armed at another spot with fewer than 5 satellites, home could be the old spot or a mix of both. Now the scripts ignore the old position once the link is back.
+- **The last position stays on screen.** The original recovr could clear the position and the QR code as soon as a quad connected, even without a GPS fix. It also showed an old position as if it were new.
+- **Plain coordinates in the QR code.** The original opens Google Maps. Here you get the coordinates as text, for example `-82.08027,54.82191`.
+
+**Still the same:** if the link is lost while armed and you arm again more than 30 m from home, the old home is kept. That is correct when you flip a crashed quad over in turtle mode but wrong when you relaunch from a new spot. Restart the radio before arming to clear it.
 
 ## Install
 
@@ -70,6 +82,8 @@ Built to work when everything else has failed:
 | `SAVE_FILE` | `/SCRIPTS/TELEMETRY/recovr.dat` | Where the last fix is saved. `nil` turns saving off |
 
 ## Compatibility
+
+platy4 confirmed the versions and radios below with the original scripts. This fork has not been tested on a radio yet.
 
 **ExpressLRS** (CRSF telemetry) with **Betaflight** or **INAV**. **EdgeTX** 2.9 to 2.11 tested (Lua 5.2 and 5.3); 2.12 should behave like 2.11, the 3.0 release candidate is untested. A missing sensor leaves its field blank; the rest of the screen keeps working.
 
@@ -90,7 +104,7 @@ Every EdgeTX radio with the 128x64 screen layout should show the scripts pixel f
 
 The scripts grew out of [INAV LuaTelemetry](https://github.com/iNavFlight/LuaTelemetry) (QFlght) and [alufers' EdgeTX GPS QR code](https://github.com/alufers/edgetx-gps-qrcode) (recovr). Both inspired the idea and the code; credit goes to their authors.
 
-Both scripts of each pair ran the same 15-minute flight under real Lua 5.2. CPU is Lua instructions per 50 ms cycle, memory the peak Lua heap; bars to scale.
+Both scripts of each pair ran the same 15-minute flight under real Lua 5.2. CPU is Lua instructions per 50 ms cycle, memory the peak Lua heap; bars to scale. These are platy4's figures for the original scripts.
 
 ### QFlght vs INAV LuaTelemetry 1.7.5, Pilot (glass cockpit) view
 
