@@ -1,6 +1,8 @@
+**Based on [platy's work](https://github.com/platy4/platys-long-range-luas).** This repo is a fork of his long range scripts.
+
 <p align="center"><img src="img/header.gif" alt="Long Range Luas: telemetry screens for long range FPV. preflt, QFlght and recovr running side by side"></p>
 
-This is a fork of [platy4's scripts](https://github.com/platy4/platys-long-range-luas) with a few [changes](#changes-in-this-fork) to the home point, the last known position and the QR code. They were tested on a PC but not on a real radio.
+This fork has a few [changes](#changes-in-this-fork) to the home point, the last known position and the QR code. They were tested on a PC but not on a real radio.
 
 **Use one, or all three.** Each script works on its own, but they're made to run together, well within the radio's Lua CPU and memory limits.
 
