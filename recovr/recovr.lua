@@ -167,6 +167,7 @@ local LA, LO, DALT, SATS = nil, nil, nil, 0   -- last fix, alt above home, sats
 local HLA, HLO, HA, COSH                      -- home
 local CLA, CLO                                -- home candidate (while disarmed)
 local live, armed, dirty = false, nil, true   -- armed: nil until the FM sensor tells
+local noFix = false
 local tFix, tS, saved = 0, -1000, nil         -- saved: "hh:mm" while showing the SD file
 local oldFix = true
 local tSv, SLA, SLO = -100000, nil, nil       -- last save: time, position
@@ -184,7 +185,7 @@ local function fcoord(v)                      -- 5 decimals (~1 m), no %f needed
 end
 
 local function save()
-  if not (SAVE_FILE and LA) then return end
+  if not (SAVE_FILE and LA) or noFix then return end
   local f = io.open(SAVE_FILE, "w")
   if not f then return end
   local d = getDateTime()
@@ -221,12 +222,13 @@ local function sample(t)
     if saved or armed == false then           -- SD fix, or link lost while disarmed (new pack,
       HLA, HLO, HA, DALT = nil                -- new quad, radio off between flights): new
     end                                       -- flight. Lost while armed: same flight, home kept
-    LA, LO, QLA, saved = nil
+    noFix = true
   end
   local s = idS and getValue(idS) or 0
   if s ~= SATS then SATS, dirty = s, true end
   local la, lo = g.lat, g.lon
   if not la or (la == 0 and lo == 0) or la > 90 or la < -90 or lo > 180 or lo < -180 then return end
+  if noFix then QLA, saved, noFix, ph = nil, nil, false, 0 end
   local a = idA and getValue(idA) or 0
   if la ~= LA or lo ~= LO then dirty = true end
   LA, LO = la, lo
@@ -325,7 +327,7 @@ local function draw(t)
     if h < 1000 then alt = fmt("%s%dm", sg, h)
     else h = h / 100 + 0.5; h = h - h % 1; alt = fmt("%s%d.%dk", sg, (h - h % 10) / 10, h % 10) end
   end
-  local sats = saved and "--" or fmt("%d", SATS - SATS % 1)   -- sats are not in the file
+  local sats = saved and not live and "--" or fmt("%d", SATS - SATS % 1)   -- sats are not in the file
   local distb = brg == "" and dist or dist .. " " .. brg
   local aged = age ~= ""
   if qr then drawQR(67, 3) else
@@ -383,7 +385,7 @@ local function run(event)
     return 0
   end
   if ph == 0 and LA and (LA ~= QLA or LO ~= QLO) then
-    local go = not QLA or not live
+    local go = not QLA or not live or noFix
     if not go and t - tEnc >= REENC_T then
       local dy = abs(LA - QLA) * 111195
       local dx = abs(LO - QLO) * 111195 * cos(LA * 0.01745329)
