@@ -6,6 +6,7 @@ This fork has a few changes:
 
 - The take-off point is no longer set in mid-air after a radio restart
 - The take-off point is no longer taken from an old position when you change the battery and start somewhere else
+- If you start from another spot after a crash, the scripts notice the new battery and set a new take-off point
 - After a crash, recovr keeps the last position and its QR code on screen until there is a new one
 - After a landing near take-off, recovr clears the old position when you plug in a quad
 - recovr remembers the last 3 crash positions. Press `ENTER` to see them, even after flying another quad
@@ -81,6 +82,7 @@ Built to work when everything else has failed:
 
 - **No home in mid-air.** If the radio restarted during a flight, the original scripts could take the quad's position in the air as home. Now home stays empty until you arm again.
 - **No mixed-up home.** If you changed the battery with the radio on and armed at another spot with fewer than 5 satellites, home could be the old spot or a mix of both. Now the scripts ignore the old position once the link is back.
+- **New battery, new home.** If the link is lost while armed and you arm again more than 30 m from home, the original scripts keep the old home. That is correct when you flip a crashed quad over in turtle mode but wrong when you start from a new spot. This fork compares the used mAh with the last value before the link loss. If it is less than half, the battery was unplugged or it is another quad, so arming sets a new home.
 - **The last position stays after a crash.** platy's recovr clears it on purpose when a quad connects, so you can watch a new quad get its GPS lock. This fork does the same after a landing within 30 m of take-off. Farther away it keeps the position and the QR code because a crashed quad can come back without a fix.
 - **Crash positions are remembered.** In the original, the next quad's first GPS fix replaces the crash position for good. Here you can still get the last 3 with `ENTER`.
 - **An old position never looks new.** With the radio left on, the original could show the last quad's position as if it came from the quad you just plugged in. This fork clears it or shows how old it is.
@@ -90,7 +92,7 @@ Built to work when everything else has failed:
 
 **What counts as a crash:** the link was lost more than 30 m from take-off and the next time a quad connects, it is disarmed. A normal landing that far away is remembered too. A crash within 30 m of take-off is not. Short link losses in flight don't count. Two crashes within 30 m of each other are kept as one, with the newer position. To clear the list, delete `recovr_crash.dat` from the SD card and restart the radio.
 
-**Still the same:** if the link is lost while armed and you arm again more than 30 m from home, the old home is kept. That is correct when you flip a crashed quad over in turtle mode but wrong when you relaunch from a new spot. Restart the radio before arming to clear it.
+**When the old home can still be wrong:** the new battery is noticed through the `Capa` sensor. Without a current sensor it always shows 0, so restart the radio before you arm at a new spot. With one, wait for the GPS fix before arming. If a crash restarts the flight controller and you then use turtle mode, the crash spot becomes home.
 
 ## Install
 

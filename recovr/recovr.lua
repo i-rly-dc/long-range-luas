@@ -1,6 +1,6 @@
 -- Recovr: crash-recovery QR code for EdgeTX 128x64 B&W radios (Jumper T20 V2)
 -- Scan the QR with a phone camera -> "lat,lon" of the last known position as plain text.
--- Telemetry: ExpressLRS + Betaflight or INAV (sensors GPS, GAlt/Alt, Sats, FM).
+-- Telemetry: ExpressLRS + Betaflight or INAV (sensors GPS, GAlt/Alt, Sats, FM, Capa).
 -- (tools/qr_tables.py writes the QR tables: edit the settings below, not the tables)
 -- Runs on EdgeTX 2.9/2.10 (Lua 5.2) and 2.11+ (Lua 5.3, 32-bit numbers).
 
@@ -156,7 +156,7 @@ local function drawQR(x0, y0)
 end
 
 -- ---------------------------------------------------------------- telemetry
-local idG, idA, idS, idF, idQ, tRes = nil, nil, nil, nil, nil, -1000
+local idG, idA, idS, idF, idQ, idM, tRes = nil, nil, nil, nil, nil, nil, -1000
 local LA, LO, DALT, SATS = nil, nil, nil, 0   -- last fix, alt above home, sats
 local HLA, HLO, HA                            -- home
 local TLA, TLO                                -- last take-off: stays when home is cleared
@@ -165,6 +165,7 @@ local live, armed, dirty = false, nil, true   -- armed: nil until the FM sensor 
 local noFix, flew = false, false
 local tFix, tS, saved = 0, -1000, nil         -- saved: "hh:mm" while showing the SD file
 local oldFix = true
+local MAH, oldMah, newPack = 0, true, false
 local tSv, SLA, SLO = -100000, nil, nil       -- last save: time, position
 local ph, PAY, PLA, PLO, QLA, QLO, tEnc = 0, nil, nil, nil, nil, nil, -100000
 local HM, DAY = "--:--", "--"                 -- time and date of the last save
@@ -209,7 +210,7 @@ local function save()
 end
 
 local function setHome(la, lo, a)
-  HLA, HLO, HA, TLA, TLO = la, lo, a, la, lo
+  HLA, HLO, HA, TLA, TLO, newPack = la, lo, a, la, lo, false
 end
 
 local function near(la, lo, a, o)
@@ -244,10 +245,11 @@ local function arming(f)
 end
 
 local function sample(t)
-  if not (idG and idA and idS and idF and idQ) and t - tRes > 200 then
+  if not (idG and idA and idS and idF and idQ and idM) and t - tRes > 200 then
     tRes = t
     idG = idG or fid("GPS"); idA = idA or fid("GAlt") or fid("Alt")
     idS = idS or fid("Sats"); idF = idF or fid("FM"); idQ = idQ or fid("RQly")
+    idM = idM or fid("Capa")
   end
   if not idG then return end
   if oldFix then
@@ -256,7 +258,7 @@ local function sample(t)
   end
   local g = getValue(idG)
   if type(g) ~= "table" then                  -- link lost: freeze last packet
-    oldFix = true
+    oldFix, oldMah = true, true
     if live then live = false; dirty = true; save() end
     return
   end
@@ -269,6 +271,13 @@ local function sample(t)
     end                                       -- flight. Lost while armed: same flight, home kept
     if landed then LA, LO, QLA, saved = nil end
     noFix, flew = true, LA and flew
+  end
+  if idM then
+    local v, current = getSourceValue(idM)
+    if current then
+      if oldMah and v < MAH / 2 then newPack = true end
+      MAH, oldMah = v, false
+    end
   end
   if pend then
     local arm, new = false, true
@@ -295,7 +304,7 @@ local function sample(t)
     if arm == nil then arm = armed end         -- failsafe keeps the previous state
     if arm and armed == false then            -- arming seen (never guessed mid-air)
       local cla, clo = CLA or la, CLO or lo
-      if not HLA or near(cla, clo, HLA, HLO) then
+      if not HLA or newPack or near(cla, clo, HLA, HLO) then
         setHome(cla, clo, a)                  -- last 5+ sat fix before arming; FC zeroes alt now
       else
         HA = a - (DALT or 0)                  -- re-arm (turtle): keep home, FC re-zeroed alt

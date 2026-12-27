@@ -33,6 +33,7 @@ local sCAP, sFM, FM = "--", "--"
 local SPD, ALT, AMP, VLT, CAP
 local LA, LO, HLA, HLO, HA, COSH, CLA, CLO, armed
 local oldFix = true
+local MAH, oldMah, newPack = 0, true, false
 
 local function fid(n) local f = getFieldInfo(n) return f and f.id end
 
@@ -58,6 +59,7 @@ end
 
 local function setHome(la, lo)
   HLA, HLO, COSH = la, lo, cos(la * 0.01745329)
+  newPack = false
   HA = idE and getValue(idE) or nil   -- GPS altitude at home (only used without "Alt")
 end
 
@@ -84,7 +86,7 @@ local function gps(f)
     end
     if arm and armed == false then            -- arming seen (never guessed mid-air)
       local cla, clo, r = CLA or la, CLO or lo, REHOME_M / 111195
-      if not HLA or (abs(cla - HLA) < r and abs(clo - HLO) * COSH < r) then setHome(cla, clo) end
+      if not HLA or newPack or (abs(cla - HLA) < r and abs(clo - HLO) * COSH < r) then setHome(cla, clo) end
     end
     if not arm and s >= HOME_SATS then CLA, CLO = la, lo end
     armed = arm
@@ -105,7 +107,7 @@ local function sample(t, full)
   end
   local q = idQ and getValue(idQ) or 0
   if q <= 0 then                              -- link gone (sensors read 0): hold the last packet
-    oldFix = true
+    oldFix, oldMah = true, true
     if live then live, dirty = false, true end
     return
   end
@@ -122,6 +124,13 @@ local function sample(t, full)
   if f ~= FM then
     FM, dirty = f, true
     sFM = type(f) == "string" and f ~= "" and (#f > 9 and sub(f, 1, 9) or f) or "--"
+  end
+  if idM then
+    local v, current = getSourceValue(idM)
+    if current then
+      if oldMah and v < MAH / 2 then newPack = true end
+      MAH, oldMah = v, false
+    end
   end
   gps(f)
   if not full then return end
