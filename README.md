@@ -133,4 +133,4 @@ Not a fair fight: the glass cockpit is a small part of INAV LuaTelemetry, which 
 
 ## Licence
 
-This repository is licensed under the [GNU General Public License, version 3 or later](LICENSE). platy4 has not published a licence for the original scripts. For his code, this needs his agreement.
+This repository is licensed under the [GNU General Public License, version 3 or later](LICENSE). platy agreed to this for his original scripts.
