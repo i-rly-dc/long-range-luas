@@ -69,6 +69,10 @@ Built to work when everything else has failed:
 - **Keeps the position after a crash.** If the quad went down farther away and comes back without a GPS fix, the last position and its QR code stay on screen until there is a new fix. Next to the link quality you see when it was saved or how old it is. The satellite count is live, so you can watch the fix come in. After a radio restart, distance and altitude go blank once the quad is back. They return when you arm again.
 - **Scans in sunlight.** High error correction QR code, with the raw coordinates right beside it.
 
+![Left: next quad after a landing. Right: crashed quad reconnecting](img/nextquad.gif)
+
+<p align="center"><img src="img/recovr_reconnect.png" width="600" alt="What recovr does when a quad connects"></p>
+
 ## Changes in this fork
 
 - **No home in mid-air.** If the radio restarted during a flight, the original scripts could take the quad's position in the air as home. Now home stays empty until you arm again.
