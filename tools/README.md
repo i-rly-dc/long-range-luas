@@ -9,6 +9,7 @@
 | `flight` | no data, turning home, link lost |
 | `recovr` | no data, flying out, saved after a radio reboot |
 | `reconnect` | recovr when a crashed quad comes back without a GPS fix |
+| `nextquad` | recovr when you plug in the next quad after a landing and when a crashed quad comes back |
 
 You need Python 3.10 or newer with [Pillow](https://pypi.org/project/pillow/) and Lua 5.2 or 5.3. It was tested with Python 3.14 and Pillow 13.0.0.
 

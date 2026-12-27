@@ -101,6 +101,12 @@ local function weakLink(t, packet)
   return packet
 end
 
+local function lockingFrom(start, t, packet, position)
+  packet.Sats = math.min(12, math.floor((t - start) * 0.8))
+  packet.GPS = packet.Sats >= 6 and position or { lat = 0, lon = 0 }
+  return packet
+end
+
 local SCENES = {
   nodata = { packet = function() end },
   locking = { packet = gpsLocking },
@@ -126,6 +132,19 @@ local SCENES = {
     packet.GPS = fixed and offset(2547 + wave(t, 9, 1), -2598) or { lat = 0, lon = 0 }
     packet.Sats = fixed and math.min(9, math.floor(t)) or 4
     return packet
+  end },
+  nextquad = { away = 120, packet = function(t)
+    if t < -6 then return takeOff(t) end
+    if t >= -3 and t < 4 then return end
+    local packet = onTheGround(t < -4 and "AIR" or "AIR*")
+    packet.GPS = offset(9, -7)
+    if t < 0 then return packet end
+    return lockingFrom(4, t, packet, offset(4 + wave(t, 9, 1), 11))
+  end },
+  crashback = { away = 1500, packet = function(t)
+    if t < -3 then return crashed(t) end
+    if t < 4 then return end
+    return lockingFrom(4, t, weakLink(t, onTheGround("AIR!")), offset(2547 + wave(t, 9, 1), -2598))
   end },
 }
 
@@ -192,7 +211,7 @@ local first = -10 * TICKS_PER_SECOND
 local nextFrame = 0
 for tick = first, seconds * TICKS_PER_SECOND - 1, TICKS_PER_CALL do
   local t = tick / TICKS_PER_SECOND
-  now = tick - first
+  now = tick - first + (t >= 0 and scene.away or 0) * TICKS_PER_SECOND
   if scene.restart and not restarted and t >= scene.restart then
     script, restarted = radio(), true
   end

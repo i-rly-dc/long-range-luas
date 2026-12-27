@@ -57,6 +57,10 @@ GIFS = {
         (RECOVR, "nofix", "QUAD BACK, NO GPS FIX", "THE SAVED POSITION STAYS"),
         (RECOVR, "newfix", "GPS FIX", "THE NEW POSITION TAKES OVER"),
     ]),
+    "nextquad": (18, 0.5, [], [
+        (RECOVR, "nextquad", "LANDED, NEXT QUAD", "CLEAN SCREEN, SATS COMING IN"),
+        (RECOVR, "crashback", "CRASHED, QUAD IS BACK", "POSITION AND QR CODE STAY"),
+    ]),
 }
 
 
