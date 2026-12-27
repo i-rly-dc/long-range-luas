@@ -61,6 +61,10 @@ GIFS = {
         (RECOVR, "nextquad", "LANDED, NEXT QUAD", "CLEAN SCREEN, SATS COMING IN"),
         (RECOVR, "crashback", "CRASHED, QUAD IS BACK", "POSITION AND QR CODE STAY"),
     ]),
+    "crashes": (18, 0.5, [], [
+        (RECOVR, "search", "SEARCHING WITH THE NEXT QUAD", "MAIN SCREEN"),
+        (RECOVR, "searchenter", "PRESS ENTER", "THE CRASH POSITION AND BACK"),
+    ]),
 }
 
 

@@ -7,6 +7,7 @@ local HOME = { lat = -82.1, lon = 54.96667 }
 local METRES_PER_DEGREE = 111195
 local GRAVITY = 9.81
 local TICKS_PER_SECOND, TICKS_PER_CALL = 100, 5
+local ENTER = 98
 local SENSORS = { "RQly", "TPWR", "1RSS", "2RSS", "RxBt", "Curr", "Capa", "Sats", "GPS", "GAlt", "Alt",
   "GSpd", "VSpd", "Hdg", "Yaw", "Ptch", "Roll", "FM" }
 
@@ -107,6 +108,17 @@ local function lockingFrom(start, t, packet, position)
   return packet
 end
 
+local function searching(t)
+  if t < -4 then return crashed(t) end
+  if t < -3 then return end
+  if t < -2 then return onTheGround(t < -2.5 and "AIR*" or "AIR") end
+  local packet = weakLink(t, onTheGround("AIR"))
+  local flown = (t + 2) * 19
+  packet.RQly = round(95 + wave(t, 7, 4))
+  packet.GPS, packet.GAlt, packet.Alt = offset(flown, -flown * 0.9), 60 + wave(t, 6, 3), 60
+  return packet
+end
+
 local SCENES = {
   nodata = { packet = function() end },
   locking = { packet = gpsLocking },
@@ -146,6 +158,8 @@ local SCENES = {
     if t < 4 then return end
     return lockingFrom(4, t, weakLink(t, onTheGround("AIR!")), offset(2547 + wave(t, 9, 1), -2598))
   end },
+  search = { packet = searching },
+  searchenter = { packet = searching, enter = { 4, 13 } },
 }
 
 local scene = assert(SCENES[sceneName], "unknown scene: " .. tostring(sceneName))
@@ -168,6 +182,7 @@ end
 
 local function radio()
   local env = setmetatable({}, { __index = _G })
+  env.EVT_VIRTUAL_ENTER = ENTER
   env.TINSIZE, env.SMLSIZE, env.MIDSIZE = 0x100, 0x200, 0x300
   env.INVERS, env.FORCE, env.RIGHT, env.ERASE = 2, 2, 4, 4
   env.SOLID, env.DOTTED = 0xff, 0x55
@@ -206,7 +221,7 @@ local function radio()
   return script
 end
 
-local script, restarted = radio(), false
+local script, restarted, pressed = radio(), false, 0
 local first = -10 * TICKS_PER_SECOND
 local nextFrame = 0
 for tick = first, seconds * TICKS_PER_SECOND - 1, TICKS_PER_CALL do
@@ -223,7 +238,11 @@ for tick = first, seconds * TICKS_PER_SECOND - 1, TICKS_PER_CALL do
     current = {}
   end
   if script.background then script.background() end
-  script.run(0)
+  local event = 0
+  if scene.enter and scene.enter[pressed + 1] and t >= scene.enter[pressed + 1] then
+    event, pressed = ENTER, pressed + 1
+  end
+  script.run(event)
   if t >= nextFrame - 1e-6 then
     print(table.concat(drawn, "\n"))
     print("frame")

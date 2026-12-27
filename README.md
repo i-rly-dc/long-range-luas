@@ -75,6 +75,8 @@ Built to work when everything else has failed:
 
 <p align="center"><img src="img/recovr_reconnect.png" width="600" alt="What recovr does when a quad connects"></p>
 
+![Left: searching with the next quad. Right: ENTER shows the crash position](img/crashes.gif)
+
 ## Changes in this fork
 
 - **No home in mid-air.** If the radio restarted during a flight, the original scripts could take the quad's position in the air as home. Now home stays empty until you arm again.
