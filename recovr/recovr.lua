@@ -7,6 +7,7 @@
 -- ======================= settings =======================
 local OLED      = true   -- true: OLED (lit pixel = white). false: classic LCD
 local SAVE_FILE = "/SCRIPTS/TELEMETRY/recovr.dat" -- last fix, shown after a radio reboot (nil = off)
+local CRASH_FILE = "/SCRIPTS/TELEMETRY/recovr_crash.dat" -- last 3 crash positions, shown with ENTER (nil = off)
 local SAVE_T    = 500    -- while live, the file is rewritten at most every 5 s (if moved)
 local HOME_SATS = 5      -- satellites needed before a position may become "home"
 local REENC_M   = 3      -- live QR is rebuilt only if the drone moved more than this (m)
@@ -22,6 +23,7 @@ local bxor = bit32.bxor
 local clear, text, fill, line = lcd.clear, lcd.drawText, lcd.drawFilledRectangle, lcd.drawLine
 local TIN, SML, MID, DBL, INV, RGT, BLD = TINSIZE or 0x100, SMLSIZE, MIDSIZE, DBLSIZE, INVERS, RIGHT, BOLD
 local FRC, ERS, DOT = FORCE, ERASE, DOTTED
+local ENT = EVT_VIRTUAL_ENTER
 local QBG, QFG = FRC, ERS                -- QR light background / dark modules
 if not OLED then QBG, QFG = ERS, FRC end
 
@@ -156,7 +158,8 @@ end
 -- ---------------------------------------------------------------- telemetry
 local idG, idA, idS, idF, idQ, tRes = nil, nil, nil, nil, nil, -1000
 local LA, LO, DALT, SATS = nil, nil, nil, 0   -- last fix, alt above home, sats
-local HLA, HLO, HA, COSH                      -- home
+local HLA, HLO, HA                            -- home
+local TLA, TLO                                -- last take-off: stays when home is cleared
 local CLA, CLO                                -- home candidate (while disarmed)
 local live, armed, dirty = false, nil, true   -- armed: nil until the FM sensor tells
 local noFix, flew = false, false
@@ -164,6 +167,9 @@ local tFix, tS, saved = 0, -1000, nil         -- saved: "hh:mm" while showing th
 local oldFix = true
 local tSv, SLA, SLO = -100000, nil, nil       -- last save: time, position
 local ph, PAY, PLA, PLO, QLA, QLO, tEnc = 0, nil, nil, nil, nil, nil, -100000
+local HM, DAY = "--:--", "--"                 -- time and date of the last save
+local crashes, pend, view = {}, nil, 0        -- lines of CRASH_FILE, one to add, one on screen
+local VLA, VLO, VHLA, VHLO, VALT, VHM, VDAY   -- the crash on screen
 
 local function fid(n) local f = getFieldInfo(n) return f and f.id end
 
@@ -176,25 +182,65 @@ local function fcoord(v)                      -- 5 decimals (~1 m), no %f needed
   return fmt("%s%d.%05d", s, d, f)
 end
 
+local function parse(s)
+  local a, b, c, d, e, hm, day, g, h = match(s, "(%S+) (%S+) (%S+) (%S+) (%S+) (%S+) ?(%S*) ?(%S*) ?(%S*)")
+  local function ok(v, m) v = tonumber(v) return v and v >= -m and v <= m and v end  -- nil, NaN, inf out
+  a, b, c, d, e, g, h = ok(a, 90), ok(b, 180), ok(c, 90), ok(d, 180), ok(e, 99999), ok(g, 90), ok(h, 180)
+  if not (a and b) or (a == 0 and b == 0) then return end
+  if not (c and d) or (c == 0 and d == 0) then c, d = nil, nil end
+  if not (g and h) then g, h = c, d end
+  return a, b, c, d, e or nil, match(hm, "^%d%d:%d%d$") or "--:--", match(day, "^%d%d%.%d%d%.$") or "--", g, h
+end
+
+local function record(la, lo)
+  return fcoord(LA).." "..fcoord(LO).." "..(la and fcoord(la).." "..fcoord(lo) or "0 0")
+    .." "..floor((DALT or 0) + 0.5).." "..HM.." "..DAY
+end
+
 local function save()
   if not (SAVE_FILE and LA) or noFix then return end
   local f = io.open(SAVE_FILE, "w")
   if not f then return end
   local d = getDateTime()
-  io.write(f, fcoord(LA).." "..fcoord(LO).." "..(HLA and fcoord(HLA).." "..fcoord(HLO) or "0 0")
-    .." "..floor((DALT or 0) + 0.5)..fmt(" %02d:%02d", d.hour, d.min))
+  HM, DAY = fmt("%02d:%02d", d.hour, d.min), fmt("%02d.%02d.", d.day, d.mon)
+  io.write(f, record(HLA, HLO)..(TLA and " "..fcoord(TLA).." "..fcoord(TLO) or ""))
   io.close(f)
   tSv, SLA, SLO = getTime(), LA, LO
 end
 
 local function setHome(la, lo, a)
-  HLA, HLO, HA = la, lo, a
-  COSH = cos(la * 0.01745329)
+  HLA, HLO, HA, TLA, TLO = la, lo, a, la, lo
 end
 
-local function nearHome(la, lo)
+local function near(la, lo, a, o)
   local r = REHOME_M / 111195
-  return HLA and abs(la - HLA) < r and abs(lo - HLO) * COSH < r
+  return a and abs(la - a) < r and abs(lo - o) * cos(a * 0.01745329) < r
+end
+
+local function remember(s)
+  local la, lo = parse(s)
+  local all, out = { s }, s.."\n"
+  for i = 1, #crashes do
+    local a, o = parse(crashes[i])
+    if #all < 3 and not near(la, lo, a, o) then
+      all[#all + 1] = crashes[i]
+      out = out..crashes[i].."\n"
+    end
+  end
+  crashes = all
+  local f = io.open(CRASH_FILE, "w")
+  if not f then return end
+  io.write(f, out)
+  io.close(f)
+end
+
+-- Disarmed: Betaflight appends '*' (4.4: always; newer: ready to arm), '!' (arming
+-- disabled) or '?' (GPS rescue not ready); INAV sends "OK", "WAIT" or "!ERR". Newer BF
+-- sends "!FS!" armed or not: nil, as for a missing value.
+local function arming(f)
+  local c = type(f) == "string" and byte(f, -1)
+  if not c or f == "!FS!" then return nil end
+  return c ~= 42 and c ~= 33 and c ~= 63 and f ~= "OK" and f ~= "WAIT" and f ~= "!ERR"
 end
 
 local function sample(t)
@@ -216,12 +262,25 @@ local function sample(t)
   end
   if not live then                            -- a quad is linked: show only what it sends
     live, dirty, CLA, CLO, ph = true, true, nil, nil, 0
-    local landed = LA and (armed == false and not flew or nearHome(LA, LO))
+    local landed = LA and (armed == false and not flew or near(LA, LO, HLA, HLO))
+    pend = CRASH_FILE and TLA and LA and not landed and not near(LA, LO, TLA, TLO) and record(TLA, TLO)
     if saved or armed == false then           -- SD fix, or link lost while disarmed (new pack,
       HLA, HLO, HA, DALT = nil                -- new quad, radio off between flights): new
     end                                       -- flight. Lost while armed: same flight, home kept
     if landed then LA, LO, QLA, saved = nil end
     noFix, flew = true, LA and flew
+  end
+  if pend then
+    local arm, new = false, true
+    if idF then
+      local f
+      f, new = getSourceValue(idF)
+      arm = arming(f)
+    end
+    if new and arm ~= nil then
+      if not arm then remember(pend) end
+      pend = nil
+    end
   end
   local s = idS and getValue(idS) or 0
   if s ~= SATS then SATS, dirty = s, true end
@@ -232,18 +291,11 @@ local function sample(t)
   if la ~= LA or lo ~= LO then dirty = true end
   LA, LO, tFix = la, lo, t
   if idF then
-    local f = getValue(idF)
-    -- Disarmed: Betaflight appends '*' (4.4: always; newer: ready to arm), '!' (arming
-    -- disabled) or '?' (GPS rescue not ready); INAV sends "OK", "WAIT" or "!ERR". Newer BF
-    -- sends "!FS!" armed or not, so failsafe keeps the previous state.
-    local c = type(f) == "string" and byte(f, -1)
-    local arm = armed
-    if c and f ~= "!FS!" then
-      arm = c and c ~= 42 and c ~= 33 and c ~= 63 and f ~= "OK" and f ~= "WAIT" and f ~= "!ERR" or false
-    end
+    local arm = arming(getValue(idF))
+    if arm == nil then arm = armed end         -- failsafe keeps the previous state
     if arm and armed == false then            -- arming seen (never guessed mid-air)
       local cla, clo = CLA or la, CLO or lo
-      if not HLA or nearHome(cla, clo) then
+      if not HLA or near(cla, clo, HLA, HLO) then
         setHome(cla, clo, a)                  -- last 5+ sat fix before arming; FC zeroes alt now
       else
         HA = a - (DALT or 0)                  -- re-arm (turtle): keep home, FC re-zeroed alt
@@ -290,25 +342,28 @@ end
 local qLQ, sLQ                                -- last LQ shown and its text
 local function draw(t)
   clear()
-  local fix, qr = LA ~= nil, QLA ~= nil
+  local la, lo, hla, hlo, up = LA, LO, HLA, HLO, DALT
+  local live = live and view == 0
+  if view > 0 then la, lo, hla, hlo, up = VLA, VLO, VHLA, VHLO, VALT end
+  local fix, qr = la ~= nil, QLA ~= nil
   local lost = fix and not live
   local lat, lon, dist, brg, alt, age = "--", "--", "--", "", "--", ""
-  local st = saved and "SAVED" or (fix and "LOST" or "NO DATA")
+  local st = view > 0 and "CRASH" or saved and "SAVED" or (fix and "LOST" or "NO DATA")
   if live then                                -- linked: the link quality, as preflt and flight
     local q = idQ and getValue(idQ) or 0
     if q ~= qLQ then qLQ, sLQ = q, fmt("LQ %d", q - q % 1) end   -- a new string only on change
     st = sLQ
   end
   if fix then
-    lat, lon = fcoord(LA), fcoord(LO)
+    lat, lon = fcoord(la), fcoord(lo)
     local s = (t - tFix - (t - tFix) % 100) / 100
-    age = saved or (live and s == 0 and "" or fage(s))   -- LIVE: hidden while the fix is current
+    age = view > 0 and VHM or saved or (live and s == 0 and "" or fage(s))   -- LIVE: hidden while the fix is current
   end
-  if fix and HLA then
-    local dy = (LA - HLA) * 111195
-    local dl = LO - HLO
+  if fix and hla then
+    local dy = (la - hla) * 111195
+    local dl = lo - hlo
     if dl > 180 then dl = dl - 360 elseif dl < -180 then dl = dl + 360 end
-    local dx = dl * 111195 * COSH
+    local dx = dl * 111195 * cos(hla * 0.01745329)
     local d = sqrt(dx * dx + dy * dy)
     dist = fdist(d)
     if d >= 10 and d < 1000000 then           -- no bearing past 1000 km (no room)
@@ -317,8 +372,8 @@ local function draw(t)
       brg = ax < 0.4142 * ay and ns or (ay < 0.4142 * ax and ew or ns .. ew)
     end
   end
-  if DALT then
-    local h = DALT + 0.5; h = h - h % 1
+  if up then
+    local h = up + 0.5; h = h - h % 1
     local sg = h > 0 and "+" or (h < 0 and "-" or "")
     h = abs(h)
     if h < 1000 then alt = fmt("%s%dm", sg, h)
@@ -358,8 +413,8 @@ local function draw(t)
   text(61, 34, distb, SML+RGT)
   text(0, 45, "ALT", TIN)
   text(61, 44, alt, SML+RGT)
-  text(0, 55, "SATS", TIN)
-  text(61, 54, sats, SML+RGT)
+  text(0, 55, view > 0 and "DATE" or "SATS", TIN)
+  text(61, 54, view > 0 and VDAY or sats, SML+RGT)
 end
 
 -- ---------------------------------------------------------------- QR scheduler
@@ -370,6 +425,11 @@ local function run(event)
   if t - tS >= SAMPLE_T then tS = t; sample(t) end
   local due = event ~= 0 or t - tRun > 20 or t - tDraw >= 100 or (dirty and t - tDraw >= 50)
   tRun = t
+  if event == ENT and #crashes > 0 then
+    view = view < #crashes and view + 1 or 0
+    if view > 0 then VLA, VLO, VHLA, VHLO, VALT, VHM, VDAY = parse(crashes[view]) end
+    QLA, ph = nil, 0
+  end
   -- A QR phase runs alone in its call: a due redraw goes first and the phase waits a call,
   -- except encC's second half (Q is half built until it ends): the redraw then waits a call.
   if ph == 5 or (ph > 0 and not due) then
@@ -381,16 +441,18 @@ local function run(event)
     else encC(104, 192); B = nil; ph = 0; QLA, QLO = PLA, PLO; dirty = true end
     return 0
   end
-  if ph == 0 and LA and (LA ~= QLA or LO ~= QLO) then
+  local la, lo = LA, LO
+  if view > 0 then la, lo = VLA, VLO end
+  if ph == 0 and la and (la ~= QLA or lo ~= QLO) then
     local go = not QLA or not live or noFix
     if not go and t - tEnc >= REENC_T then
-      local dy = abs(LA - QLA) * 111195
-      local dx = abs(LO - QLO) * 111195 * cos(LA * 0.01745329)
+      local dy = abs(la - QLA) * 111195
+      local dx = abs(lo - QLO) * 111195 * cos(la * 0.01745329)
       go = dx > REENC_M or dy > REENC_M
     end
     if go then
-      PLA, PLO, tEnc = LA, LO, t
-      PAY = fcoord(LA)..","..fcoord(LO)
+      PLA, PLO, tEnc = la, lo, t
+      PAY = fcoord(la)..","..fcoord(lo)
       ph = 1
     end
   end
@@ -403,19 +465,28 @@ local function background()
   if t - tS >= SAMPLE_T then tS = t; sample(t) end
 end
 
-local function init()                         -- radio (re)boot: show the last saved fix
-  local f = SAVE_FILE and io.open(SAVE_FILE, "r")
-  if not f then return end
-  local s = io.read(f, 96)
+local function read(name, n)
+  local f = name and io.open(name, "r")
+  if not f then return "" end
+  local s = io.read(f, n)
   io.close(f)
-  if not s then return end
-  local a, b, c, d, e, hm = match(s, "(%S+) (%S+) (%S+) (%S+) (%S+) (%S+)")
-  local function ok(v, m) v = tonumber(v) return v and v >= -m and v <= m and v end  -- nil, NaN, inf out
-  a, b, c, d, e = ok(a, 90), ok(b, 180), ok(c, 90), ok(d, 180), ok(e, 99999)
-  if a and b and (a ~= 0 or b ~= 0) then
+  return s or ""
+end
+
+local function init()                         -- radio (re)boot: show the last saved fix
+  local s, i = read(CRASH_FILE, 240), 1
+  local line = match(s, "[^\n]+")
+  while line do
+    if parse(line) then crashes[#crashes + 1] = line end
+    i = i + #line + 1
+    line = match(s, "[^\n]+", i)
+  end
+  local a, b, c, d, e, hm, day, g, h = parse(read(SAVE_FILE, 96))
+  if a then
     flew = true
-    LA, LO, DALT, saved = a, b, e or nil, match(hm, "^%d%d:%d%d$") and hm or "--:--"
-    if c and d and (c ~= 0 or d ~= 0) then setHome(c, d, nil) end  -- for distance only
+    LA, LO, DALT, saved, HM, DAY = a, b, e, hm, hm, day
+    if c then setHome(c, d, nil) end           -- for distance only
+    TLA, TLO = g, h
   end
 end
 

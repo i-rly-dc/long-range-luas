@@ -8,6 +8,7 @@ This fork has a few changes:
 - The take-off point is no longer taken from an old position when you change the battery and start somewhere else
 - After a crash, recovr keeps the last position and its QR code on screen until there is a new one
 - After a landing near take-off, recovr clears the old position when you plug in a quad
+- recovr remembers the last 3 crash positions. Press `ENTER` to see them, even after flying another quad
 - recovr shows how old a position is or when it was saved
 - The QR code holds plain coordinates instead of a Google Maps link
 
@@ -21,7 +22,7 @@ They were tested on a PC but not on a real radio. [More about the changes](#chan
 
 - **Only what matters.** Each screen shows what you need at that moment of the flight. No menus, no pages, no bloat.
 - **Raw values, no verdicts.** Values are shown as the flight controller sends them. The scripts never guess a cell count or say "ready". You decide.
-- **One flag, everywhere.** The top left corner tells you if telemetry is arriving: `LQ 96` in plain text means it is; `LOST 2m05s`, `NO DATA` or `SAVED 14:32` inverted means it isn't. The last packet always stays on screen. In recovr, a time next to the link quality (`LQ 60 14:32` or `LQ 96 5m01s`) means the position is an old one.
+- **One flag, everywhere.** The top left corner tells you if telemetry is arriving: `LQ 96` in plain text means it is; `LOST 2m05s`, `NO DATA` or `SAVED 14:32` inverted means it isn't. The last packet always stays on screen. In recovr, a time next to the link quality (`LQ 60 14:32` or `LQ 96 5m01s`) means the position is an old one. `CRASH 14:32` means you are looking at a remembered crash.
 - **Light enough to forget.** Measured and optimised to run in the background all the time, so recovr's QR code is there the day you need it, even after the radio was switched off. Lua runs below the mixer in EdgeTX, so the scripts can never delay your sticks.
 
 ## Preflt: before take-off
@@ -67,6 +68,7 @@ Built to work when everything else has failed:
 - **Survives a reboot.** The last fix is saved to the SD card. After the radio is switched off and on, it shows `SAVED` with the time of the save.
 - **Clean screen for the next quad.** If you landed within 30 m of take-off, the old position is cleared when you plug in a quad. You see `NO FIX` and the satellites coming in. It works the same if the last quad was never armed.
 - **Keeps the position after a crash.** If the quad went down farther away and comes back without a GPS fix, the last position and its QR code stay on screen until there is a new fix. Next to the link quality you see when it was saved or how old it is. The satellite count is live, so you can watch the fix come in. After a radio restart, distance and altitude go blank once the quad is back. They return when you arm again.
+- **Remembers the last 3 crashes.** The first GPS fix of the next quad replaces the position on the main screen, but the crash is not lost. A short press on `ENTER` shows where it was, with its QR code, distance from take-off, time and date. Press again for older crashes and then the main screen. They are saved to the SD card, so they survive a radio restart.
 - **Scans in sunlight.** High error correction QR code, with the raw coordinates right beside it.
 
 ![Left: next quad after a landing. Right: crashed quad reconnecting](img/nextquad.gif)
@@ -78,10 +80,13 @@ Built to work when everything else has failed:
 - **No home in mid-air.** If the radio restarted during a flight, the original scripts could take the quad's position in the air as home. Now home stays empty until you arm again.
 - **No mixed-up home.** If you changed the battery with the radio on and armed at another spot with fewer than 5 satellites, home could be the old spot or a mix of both. Now the scripts ignore the old position once the link is back.
 - **The last position stays after a crash.** platy's recovr clears it on purpose when a quad connects, so you can watch a new quad get its GPS lock. This fork does the same after a landing within 30 m of take-off. Farther away it keeps the position and the QR code because a crashed quad can come back without a fix.
+- **Crash positions are remembered.** In the original, the next quad's first GPS fix replaces the crash position for good. Here you can still get the last 3 with `ENTER`.
 - **An old position never looks new.** With the radio left on, the original could show the last quad's position as if it came from the quad you just plugged in. This fork clears it or shows how old it is.
 - **Plain coordinates in the QR code.** The original opens Google Maps. Here you get the coordinates as text, for example `-82.08027,54.82191`.
 
 **Good to know:** recovr can't tell quads apart. After a crash far away, the position also stays when you plug in a different quad, until that one has a fix. It also stays if the last quad was never armed and you restarted the radio.
+
+**What counts as a crash:** the link was lost more than 30 m from take-off and the next time a quad connects, it is disarmed. A normal landing that far away is remembered too. A crash within 30 m of take-off is not. Short link losses in flight don't count. Two crashes within 30 m of each other are kept as one, with the newer position. To clear the list, delete `recovr_crash.dat` from the SD card and restart the radio.
 
 **Still the same:** if the link is lost while armed and you arm again more than 30 m from home, the old home is kept. That is correct when you flip a crashed quad over in turtle mode but wrong when you relaunch from a new spot. Restart the radio before arming to clear it.
 
@@ -93,12 +98,13 @@ Built to work when everything else has failed:
 
 ![Pick the script: Model > Display, set a screen to Script, pick the script; it runs in the background while the model is selected](img/install_3.png)
 
-**Settings** are at the top of each script. The ones you may want to change, both in recovr:
+**Settings** are at the top of each script. The ones you may want to change, all in recovr:
 
 | Setting | Default | What it does |
 |---|---|---|
 | `OLED` | `true` | `false` on radios with a classic LCD, so the QR's dark modules draw dark |
 | `SAVE_FILE` | `/SCRIPTS/TELEMETRY/recovr.dat` | Where the last fix is saved. `nil` turns saving off |
+| `CRASH_FILE` | `/SCRIPTS/TELEMETRY/recovr_crash.dat` | Where the last 3 crash positions are saved. `nil` turns this off |
 
 ## Compatibility
 
